@@ -1,0 +1,11 @@
+.build/
+bin/
+obj/
+*.user
+*.suo
+*.srt
+*.ass
+*.ssa
+*.dat
+.env
+.env.*
