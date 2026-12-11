@@ -12,7 +12,7 @@
 .search-feedback{min-height:22px;padding-top:5px;color:#7f8da0;font-size:12px}.search-feedback.busy{color:var(--cyan)}.search-feedback.capped{color:var(--orange)}
 </style>
 <style>
-.ai-key-settings{margin-top:17px;padding:13px;border:1px solid #2b3c4c;border-radius:9px;background:#101822}.ai-key-title{font-size:12px;font-weight:650;color:#dce7f0}.ai-key-input{width:100%;margin-top:9px;border:1px solid #334354;border-radius:7px;background:#0b121a;color:var(--text);padding:9px 10px;outline:none;font-size:12px}.ai-key-input:focus{border-color:#448b94;box-shadow:0 0 0 3px #50d7e510}.ai-key-input:disabled{opacity:.55}.ai-key-note{margin-top:8px;color:#74859a;font-size:11px;line-height:1.55}.ai-key-status{margin-top:5px;color:#6ed39a;font-size:11px}.ai-key-status.error{color:#ffac91}.ai-panel{border-top:1px solid var(--line);padding:15px 18px 18px}.ai-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}.ai-panel-title{font-size:13px;font-weight:650}.ai-panel-tag{border:1px solid #31505a;border-radius:99px;padding:3px 8px;color:var(--cyan);font:10px var(--mono)}.ai-analysis{min-height:82px;border:1px solid #263747;border-radius:9px;background:#0d141d;padding:12px 13px;color:#cbd7e2;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.ai-analysis.busy{color:var(--cyan)}.ai-analysis.error{color:#ffac91}.ai-analysis strong{color:#edf3fa}.ai-analysis .ai-muted{color:#8391a4}
+.ai-key-title{font-size:12px;font-weight:650;color:#dce7f0}.ai-key-input{width:100%;margin-top:9px;border:1px solid #334354;border-radius:7px;background:#0b121a;color:var(--text);padding:9px 10px;outline:none;font-size:12px}.ai-key-input:focus{border-color:#448b94;box-shadow:0 0 0 3px #50d7e510}.ai-key-input:disabled{opacity:.55}.ai-key-note{margin-top:8px;color:#74859a;font-size:11px;line-height:1.55}.ai-key-status{margin-top:5px;color:#6ed39a;font-size:11px}.ai-key-status.error{color:#ffac91}.ai-panel{border-top:1px solid var(--line);padding:15px 18px 18px}.ai-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}.ai-panel-title{font-size:13px;font-weight:650}.ai-panel-tag{border:1px solid #31505a;border-radius:99px;padding:3px 8px;color:var(--cyan);font:10px var(--mono)}.ai-analysis{min-height:82px;border:1px solid #263747;border-radius:9px;background:#0d141d;padding:12px 13px;color:#cbd7e2;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.ai-analysis.busy{color:var(--cyan)}.ai-analysis.error{color:#ffac91}.ai-analysis strong{color:#edf3fa}.ai-analysis .ai-muted{color:#8391a4}
 .library-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 #view-search .episode-list{max-height:320px;overflow-y:auto}
 #view-search .filedrop{flex-wrap:wrap}
@@ -26,11 +26,21 @@
 .search-page-form input{width:6em;padding:7px 8px;background:#0d141d;color:var(--text);border:1px solid #334354;border-radius:7px}
 .result-meta{flex-wrap:wrap}
 .episode-tag{overflow-wrap:anywhere}
+.settings-tab{margin-inline-start:auto}
+.settings-card{max-width:560px}
+.settings-card .ai-key-title{display:block;font-size:13px}
+.settings-card .ai-key-input{max-width:100%}
+.ai-settings-link{padding:4px 7px;color:var(--cyan)}
 </style>
 </head>
 <body>
 <div class="shell">
- <nav class="tabs" role="tablist"><button class="tab active" data-view="split"><span class="num">01</span>双语分离</button><button class="tab" data-view="convert"><span class="num">02</span>ASS 转 SRT</button><button class="tab" data-view="search"><span class="num">03</span>台词定位</button></nav>
+ <nav class="tabs" role="tablist" aria-label="字幕工坊功能">
+  <button class="tab active" data-view="split"><span class="num">01</span>双语分离</button>
+  <button class="tab" data-view="convert"><span class="num">02</span>ASS 转 SRT</button>
+  <button class="tab" data-view="search"><span class="num">03</span>台词定位</button>
+  <button class="tab settings-tab" id="settings-tab" data-view="settings" type="button">设置</button>
+ </nav>
  <main>
   <section class="view active" id="view-split"><div class="toolbar"><div><h2>将双语字幕拆成独立文件</h2><p>识别每条字幕中的中英文行，并保留原时间码。</p></div><span class="format-chip">SRT</span></div><div class="workspace">
    <article class="card"><div class="card-head"><div class="card-title"><span class="step">A</span> 输入字幕</div><span class="hint">支持粘贴或导入 .srt</span></div><div class="card-body"><div class="row between"><div class="row"><label class="file-button" for="split-file">导入 SRT 文件</label><input class="file-input" id="split-file" type="file" accept=".srt,.txt"><button class="quiet" id="split-sample">载入示例</button></div><span class="file-name" id="split-file-name">尚未导入文件</span></div><textarea class="editor" id="split-input" spellcheck="false" aria-label="双语字幕输入"></textarea><div class="option-line"><label class="check"><input type="checkbox" id="keep-unknown" checked> 保留未识别文本</label><label>中英排列 <select class="select" id="order"><option value="zh-first">中文在前</option><option value="en-first">英文在前</option></select></label></div><div class="row between" style="margin-top:17px"><span class="hint" id="split-status">等待字幕</span><button class="primary" id="split-run">识别并分离</button></div></div></article>
@@ -53,12 +63,6 @@
        </div>
       </form>
       <div class="search-feedback" id="search-feedback" aria-live="polite">可以只输入一段连续台词，最后一个词可以只写开头。</div>
-      <div class="ai-key-settings">
-       <label class="ai-key-title" for="deepseek-key">DeepSeek API Key</label>
-       <input id="deepseek-key" class="ai-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 API Key（自动加密保存）">
-       <div class="ai-key-note">密钥加密保存在本机，清空输入框可删除。配置密钥后，点击查找会将台词和最多 8 个候选片段及相邻字幕发送给 DeepSeek，按账户计费。</div>
-       <div class="ai-key-status" id="deepseek-key-status" aria-live="polite">正在读取本机密钥…</div>
-      </div>
       <div class="library">
        <div class="library-title"><span>字幕库</span><span class="stats" id="library-stats">0 个文件 · 0 条</span></div>
        <div class="filedrop">
@@ -75,8 +79,11 @@
     </article>
     <div>
      <div class="card ai-panel">
-      <div class="ai-panel-head"><span class="ai-panel-title">DeepSeek AI 剧情分析</span></div>
-      <div class="ai-analysis" id="ai-analysis" aria-live="polite">配置 API Key 后，点击查找即可分析剧情。</div>
+      <div class="ai-panel-head">
+       <span class="ai-panel-title">DeepSeek AI 剧情分析</span>
+       <button class="quiet ai-settings-link" id="open-ai-settings" type="button">API 设置</button>
+      </div>
+      <div class="ai-analysis" id="ai-analysis" aria-live="polite">在设置中填写 API Key 后，点击查找即可分析剧情。</div>
      </div>
      <article class="card results" style="margin-top:16px">
       <div class="card-head" id="results-heading"><div class="card-title">命中片段</div><span class="hint" id="search-summary" aria-live="polite">等待查找</span></div>
@@ -92,6 +99,17 @@
      </article>
     </div>
    </div>
+  </section>
+  <section class="view" id="view-settings" aria-labelledby="settings-tab">
+   <article class="card settings-card">
+    <div class="card-head"><div class="card-title">DeepSeek</div></div>
+    <div class="card-body">
+     <label class="ai-key-title" for="deepseek-key">API Key</label>
+     <input id="deepseek-key" class="ai-key-input" type="password" autocomplete="off" spellcheck="false" maxlength="512" placeholder="粘贴 API Key" aria-describedby="deepseek-key-note deepseek-key-status">
+     <div class="ai-key-note" id="deepseek-key-note">密钥自动加密保存到本机，清空输入框可删除。分析时会发送台词和最多 8 个候选片段及相邻字幕给 DeepSeek，按账户计费。</div>
+     <div class="ai-key-status" id="deepseek-key-status" aria-live="polite">正在读取本机密钥…</div>
+    </div>
+   </article>
   </section>
  </main>
  <footer class="footer"><span>SUBTITLE WORKBENCH <span style="color:#425165">/</span> Windows 桌面应用</span><span>字幕库保留在当前窗口</span></footer>
@@ -255,7 +273,7 @@ function clearSearchResults(){
  searchWordCount = 0;
  searchPage = 0;
  cancelAiRequest();
- renderAi('配置 API Key 后，点击查找即可分析剧情。');
+ renderAi('在设置中填写 API Key 后，点击查找即可分析剧情。');
  $('#search-pagination').hidden = true;
  $('#search-summary').textContent = '等待查找';
  showSearchEmpty('搜索字幕库中的台词', '结果会显示文件名、时间码和台词。');
@@ -461,7 +479,7 @@ function runAiAnalysis(query){
  }
  const apiKey = deepSeekKeyInput.value.trim();
  if(!apiKey){
-  renderAi('填写 DeepSeek API Key 后，点击查找即可分析剧情。');
+  renderAi('请先在设置中填写 DeepSeek API Key。');
   return;
  }
  const id = `ai-${Date.now()}-${++aiSequence}`;
@@ -512,13 +530,19 @@ deepSeekKeyInput.addEventListener('input', () => {
 });
 deepSeekKeyInput.addEventListener('blur', saveDeepSeekKeyNow);
 
+$('#open-ai-settings').addEventListener('click', () => {
+ const settingsTab = $('#settings-tab');
+ settingsTab.click();
+ (deepSeekKeyInput.disabled ? settingsTab : deepSeekKeyInput).focus();
+});
+
 if(hasDeepSeekBridge){
  window.chrome.webview.addEventListener('message', handleDeepSeekMessage);
  window.chrome.webview.postMessage(JSON.stringify({type: 'deepseek-load-key'}));
 }else{
  deepSeekKeyInput.disabled = true;
  deepSeekKeyInput.placeholder = '请在桌面程序中输入 API Key';
- updateApiKeyStatus('请在桌面程序中保存密钥。');
+ updateApiKeyStatus('HTML 预览中可查看设置面板，密钥由桌面程序保存。');
 }
 
 $('#query').addEventListener('input', () => {

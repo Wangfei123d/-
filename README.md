@@ -11,7 +11,7 @@
 
 匹配会检查词序和连续性，最后一个词可以只输入开头。例如，输入 `why wouldn't s` 可以找到 `Why wouldn’t she be here?`。
 
-DeepSeek 剧情分析为可选功能。填写 API Key 后，提交查找会发送台词与少量候选片段给 DeepSeek。密钥由 Windows 加密保存在本机。
+DeepSeek 剧情分析为可选功能。在「设置 → DeepSeek」填写 API Key 后，提交查找会发送台词与少量候选片段给 DeepSeek。密钥由 Windows 加密保存在本机。
 
 ## 从源码构建
 
