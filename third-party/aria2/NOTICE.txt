@@ -1,0 +1,10 @@
+aria2 Windows x64 build
+Version: 1.37.0
+Upstream project: https://github.com/aria2/aria2
+Source archive: https://github.com/aria2/aria2/archive/refs/tags/release-1.37.0.tar.gz
+Official Windows binary: https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip
+Downloaded archive SHA-256: 67D015301EEF0B612191212D564C5BB0A14B5B9C4796B76454276A4D28D9B288
+
+aria2 is distributed under GNU GPL version 2 or later. The corresponding license is COPYING.
+The Windows binary includes OpenSSL components. The associated license is LICENSE.OpenSSL.
+The application embeds this binary as a download engine and extracts it to the current user's local application data folder at runtime.
