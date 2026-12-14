@@ -44,6 +44,8 @@
 .ai-analysis .ai-bilingual-quote{display:block;margin:.45em 0;padding-inline-start:10px;border-inline-start:2px solid #52677b}
 .ai-analysis .ai-quote-original,.ai-analysis .ai-quote-translation{display:block}
 .ai-analysis .ai-quote-translation{color:#dde7f1}
+.ai-analysis .ai-recommend-location{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;margin:.15em 0 .55em;color:#9cacc0;font-size:12px}
+.ai-analysis .ai-recommend-location strong{color:#aebdce;font-weight:600}
 .search-feedback:empty{min-height:0;padding:0}
 .search-feedback.error{color:#ffac91}
 #dialogue-search{position:relative}
@@ -1536,28 +1538,136 @@ function makeAiQuote({original, translation}){
  return quote;
 }
 
+const AI_EPISODE_PATTERN = /(?<![A-Za-z\d])(?:S(\d{1,2})E(\d{1,3})|(\d{1,2})x(\d{1,3}))(?!\d)|第\s*(\d{1,2})\s*季\s*第\s*(\d{1,3})\s*集/iu;
+
+function readAiEpisode(text){
+ const match = text.match(AI_EPISODE_PATTERN);
+ if(!match) return {};
+ const season = Number(match[1] || match[3] || match[5]);
+ const number = Number(match[2] || match[4] || match[6]);
+ return {season, number, code:`S${String(season).padStart(2, '0')}E${String(number).padStart(2, '0')}`, index:match.index};
+}
+
+function indexAiLocationEpisodes(matches){
+ if(!matches.length) return new Map();
+ const groups = new Map(), byFile = new Map();
+ for(const ep of library){
+  const leaf = ep.name.split(/[\\/]/).at(-1);
+  const episode = readAiEpisode(leaf);
+  const show = episode.code ? makeSearchText(leaf.slice(0, episode.index)).trim() : '';
+  const key = show ? `${show}\u0000${episode.code}` : ep.name;
+  if(!groups.has(key)) groups.set(key, {...episode, show, files:[]});
+  const group = groups.get(key);
+  group.files.push(ep);
+  byFile.set(ep, group);
+ }
+ const selected = new Set(matches.map(({ep}) => byFile.get(ep)));
+ for(const anchor of [...selected].slice(0, 3)){
+  if(!anchor.show) continue;
+  for(const group of groups.values()){
+   if(group.show === anchor.show && group.season === anchor.season && Math.abs(group.number - anchor.number) <= 2) selected.add(group);
+  }
+ }
+ return new Map([...selected].slice(0, 18).map((group, index) => [`E${index + 1}`, group]));
+}
+
+function locateAiSceneQuote(episode, quote){
+ if(!quote) return;
+ const words = makeSearchText(quote).trim();
+ if(words.length < 15 || words.split(' ').length < 4) return;
+ const phrase = ` ${words} `;
+ for(const file of episode.files.slice(0, 4)){
+  let hit;
+  for(const cue of file.cues){
+   if(!cue.searchText.includes(phrase)) continue;
+   if(hit && hit.start !== cue.start) return;
+   hit = cue;
+  }
+  if(hit) return {episode:episode.code, time:stamp(hit.start), file:file.name};
+ }
+}
+
+function makeAiLocalTime(reference){
+ const time = document.createElement('span');
+ time.className = 'ai-local-time';
+ time.title = reference.file;
+ time.textContent = reference.episode ? `${reference.episode} · ${reference.time}` : reference.time;
+ return time;
+}
+
+function makeAiRecommendationLocation(spec, details){
+ const [id, stage, quote] = spec.split('|').map(value => value.trim());
+ const episode = details.locationEpisodes.get(id);
+ const reference = details.timeReferences.get(id) || (episode && locateAiSceneQuote(episode, quote));
+ const code = episode?.code || readAiEpisode(id).code || id.match(/^第\s*\d{1,3}\s*集$/u)?.[0] || (/^(正片|本集|上一集|下一集)$/u.test(id) ? id : '');
+ const phase = /^(开场|开头|前段|中段|后段|结尾)$/u.test(stage) ? stage : '';
+ const row = document.createElement('span');
+ row.className = 'ai-recommend-location';
+ const label = document.createElement('strong');
+ label.textContent = '位置';
+ row.append(label);
+ if(reference) row.append(makeAiLocalTime(reference));
+ else if(code || episode) row.append([code || '本地字幕', phase, '时间码待核对'].filter(Boolean).join(' · '));
+ else row.append('位置待确认');
+ return row;
+}
+
+function fillAiRecommendationLocations(output, details, selectedCue){
+ const selectedEpisode = details.locationEpisodes.get(details.timeReferences.get(selectedCue)?.episodeRef);
+ const headings = 'h1,h2,h3,h4,h5,h6';
+ for(const heading of output.querySelectorAll(headings)){
+  if(!/^(可以接哪些剧情|推荐剧情|推荐片段)[：:？?]?$/u.test(heading.textContent.trim())) continue;
+  for(let block = heading.nextElementSibling; block && !block.matches(headings); block = block.nextElementSibling){
+   if(!block.matches('ol,ul')) continue;
+   for(const item of block.children){
+    if(item.querySelector('.ai-recommend-location')) continue;
+    const time = item.querySelector('.ai-local-time');
+    const mentions = [...item.textContent.matchAll(new RegExp(AI_EPISODE_PATTERN.source, 'giu'))];
+    const codes = new Set(mentions.map(match => readAiEpisode(match[0]).code));
+    const relative = item.textContent.match(/(本集|上一集|下一集)\s*(开场|开头|前段|中段|后段|结尾)?/u);
+    let code = codes.size === 1 ? [...codes][0] : '';
+    if(!codes.size && relative){
+     code = relative[1];
+     if(code === '本集' && selectedEpisode?.code) code = selectedEpisode.code;
+     else if(selectedEpisode?.show){
+      const number = selectedEpisode.number + (code === '上一集' ? -1 : 1);
+      const nearby = [...details.locationEpisodes.values()].find(ep =>
+       ep.show === selectedEpisode.show && ep.season === selectedEpisode.season && ep.number === number
+      );
+      if(nearby) code = nearby.code;
+     }
+    }
+    const row = makeAiRecommendationLocation(`${code}|${relative?.[2] || ''}`, details);
+    if(time) row.replaceChildren(row.firstChild, time.cloneNode(true));
+    item.append(row);
+   }
+  }
+ }
+}
+
 function renderAiPlot(markdown, details){
  const {cast, text} = readAiCast(markdown);
  let quote;
+ const locations = [];
  const plot = text.replace(/\{\{台词:(C\d+|Q)\|([^{}\r\n]{1,600})\}\}/, (_, id, translation) => {
   const original = id === 'Q' ? details.query : details.timeReferences.get(id)?.original;
   if(!original || !translation.trim()) return translation.trim();
-  quote = {original, translation:translation.trim()};
+  quote = {original, translation:translation.trim(), ref:id};
   return '{{双语台词}}';
+ }).replace(/\{\{推荐位置:([^{}\r\n]{1,420})\}\}/g, (_, spec) => {
+  locations.push(spec);
+  return `{{片段位置${locations.length - 1}}}`;
  });
  const template = document.createElement('template');
  if(aiMarkdown) template.innerHTML = aiMarkdown.parse(plot);
  else template.content.append(plot);
- replaceAiTextTokens(template.content, /\{\{(C\d+(?:[BALP]\d+)?|双语台词)\}\}/g, match => {
+ replaceAiTextTokens(template.content, /\{\{(C\d+(?:[BALP]\d+)?|双语台词|片段位置(\d+))\}\}/g, match => {
   if(match[1] === '双语台词') return quote ? makeAiQuote(quote) : '';
+  if(match[2] !== undefined) return makeAiRecommendationLocation(locations[Number(match[2])] || '', details);
   const reference = details.timeReferences.get(match[1]);
-  if(!reference) return '时间码未核实';
-  const time = document.createElement('span');
-  time.className = 'ai-local-time';
-  time.title = reference.file;
-  time.textContent = reference.episode ? `${reference.episode} · ${reference.time}` : reference.time;
-  return time;
+  return reference ? makeAiLocalTime(reference) : '时间码未核实';
  });
+ fillAiRecommendationLocations(template.content, details, quote?.ref);
  highlightAiCast(template.content, cast);
  return template.content;
 }
@@ -1599,13 +1709,20 @@ function aiOriginalLine(text){
 
 function buildAiContext(query){
  const timeReferences = new Map();
- const candidates = searchMatches.slice(0, MAX_AI_CONTEXT_CANDIDATES).map(({ep, c, rank}, candidateIndex) => {
+ const matches = searchMatches.slice(0, MAX_AI_CONTEXT_CANDIDATES);
+ const locationEpisodes = indexAiLocationEpisodes(matches);
+ const episodeByFile = new Map();
+ for(const [id, group] of locationEpisodes){
+  for(const file of group.files) episodeByFile.set(file, id);
+ }
+ const candidates = matches.map(({ep, c, rank}, candidateIndex) => {
   const reference = `C${candidateIndex + 1}`;
-  const episode = ep.name.match(/(?<![A-Za-z\d])(?:S\d{1,2}E\d{1,3}|\d{1,2}x\d{1,3})(?!\d)|第\s*\d+\s*季\s*第\s*\d+\s*集/i)?.[0].toUpperCase() || '';
+  const episodeRef = episodeByFile.get(ep);
+  const episode = locationEpisodes.get(episodeRef)?.code || readAiEpisode(ep.name).code || '';
   const file = ep.name.slice(-300);
   const sample = (cue, id, length = 120) => {
    const time = stamp(cue.start);
-   timeReferences.set(id, {file, episode, time});
+   timeReferences.set(id, {file, episode, episodeRef, time});
    return {ref:id, time, text:visibleDialogue(cue.text).replace(/\s+/g, ' ').trim().slice(0, length)};
   };
   const index = ep.cues.indexOf(c);
@@ -1636,6 +1753,7 @@ function buildAiContext(query){
   return {
    file,
    episodeHint:episode,
+   episodeRef,
    match: MATCH_LABELS[rank],
    hit:{...hit, original},
    earlier:detailed ? sampleTimeline(-1, precedingCount, [45000, 120000, 240000], 'P').reverse() : [],
@@ -1644,10 +1762,15 @@ function buildAiContext(query){
    later:detailed ? sampleTimeline(1, followingCount, [25000, 60000, 120000, 240000, 420000], 'L') : []
   };
  });
- return {context:{query:query.slice(0, 1000), localSubtitleCandidates:candidates}, timeReferences};
+ const localEpisodes = Array.from(locationEpisodes, ([ref, group]) => ({
+  ref,
+  episode:group.code || '',
+  file:group.files[0].name.slice(-160)
+ }));
+ return {context:{query:query.slice(0, 1000), localSubtitleCandidates:candidates, localEpisodes}, timeReferences, locationEpisodes};
 }
 
-function finishAiResponse(status, body, error, {timeReferences, query}){
+function finishAiResponse(status, body, error, {timeReferences, locationEpisodes, query}){
  if(error){
   renderAi('分析失败：' + error, 'error');
   return;
@@ -1665,7 +1788,7 @@ function finishAiResponse(status, body, error, {timeReferences, query}){
   renderAi('分析失败：DeepSeek 没有返回可读内容。', 'error');
   return;
  }
- renderAi(text.trim(), '', {timeReferences, query, annotations:choice.message.annotations, truncated:choice.finish_reason === 'length'});
+ renderAi(text.trim(), '', {timeReferences, locationEpisodes, query, annotations:choice.message.annotations, truncated:choice.finish_reason === 'length'});
 }
 
 function handleDeepSeekMessage(event){
@@ -1713,7 +1836,7 @@ function runAiAnalysis(query){
  const apiKey = deepSeekKeyInput.value.trim();
  if(!apiKey) return;
  const id = `ai-${Date.now()}-${++aiSequence}`;
- const {context, timeReferences} = buildAiContext(query);
+ const {context, timeReferences, locationEpisodes} = buildAiContext(query);
  const payload = {
   model: 'deepseek-flash',
   thinking:{type:'disabled'},
@@ -1727,13 +1850,14 @@ function runAiAnalysis(query){
     '用通俗中文 Markdown。开头用一行写出片名、季集和本地字幕位置；正文约 300–450 个汉字，省略播出日期、重复证据与套话。',
     '用「先看懂这段」写一小段，串起之前发生的关键事件、角色关系、想要什么和对抗的具体事情。根据证据说清是反抗哪项要求、决定或关系变化，别只说角色在绝食、吵架或试探底线。动机缺证据时明确写出哪一环不确定。',
     '用「这句为什么会说」说明当时谁对谁说，紧接什么行动或决定，想达成什么。下一行单独写一个 {{台词:C1|自然的中文翻译}}，把 C1 换成实际选中的 hit.ref。根据该候选的 original 翻译，不自行转述原句；应用会显示本地原文，下一行紧跟译文。有输入但没有可确认的字幕候选时，用 {{台词:Q|仅翻译已输入的文字}}。',
-    '用「可以接哪些剧情」列最值得接的 1–3 个具体场景，优先选同一矛盾的起因、直接反应、后果或角色态度与关系的变化。可以用前情回补，也可以接本集或后面某集的影响场景。每条给出发生了什么、可查的位置，以及接这段能让观众明白什么。只收与当前故事线有明确关系的情节，有几条可靠依据就写几条。',
-    '只在字幕片段确实支持该情节时用给出的 ref，如 {{C1}} 或 {{C1L2}}，不要手写或猜测时间码。仅有网页资料支持时，给季集或大致剧情阶段并注明时间码待核对。区分剧情事实与剪辑建议，必要时一句话标注不确定性。'
+    '用「可以接哪些剧情」列最值得接的 1–3 个具体场景，优先选同一矛盾的前因、直接反应、后果或角色变化。每条先说发生了什么和接这段的用处，再在同一条末尾附上一个普通文本位置标记。不要只说上一集、下一集或本集后段；联网查证并尽量换成绝对季集编号。',
+    '每个推荐的位置优先级：有证据对应本地 cue，用 {{推荐位置:C1L2}}，其中 C1L2 换成该场景的真实 ref；如果能从资料核实该场景的一句英文原话且对应集出现在 localEpisodes，用 {{推荐位置:E2|后段|核实的英文原话}}，应用会在该集字幕内核对这句话。英文锚点需至少四个连贯词，无法核实原话时省略最后一项。仅能查证季集时用 {{推荐位置:S04E12|中段}}，单部电影用 {{推荐位置:正片|结尾}}。阶段只填可核实的开头、前段、中段、后段或结尾；阶段不清楚只填编号。集数也无法核实时用 {{推荐位置:待确认}}。',
+    '不手写或猜测视频时间码，只将真正支持对应事件的字幕用作位置证据。区分剧情事实与剪辑建议，必要时一句话标注不确定性。'
    ].join('\n')},
    {role:'user', content:JSON.stringify(context)}
   ]
  };
- activeAiRequest = {id, timeReferences, query:context.query};
+ activeAiRequest = {id, timeReferences, locationEpisodes, query:context.query};
  renderAi('正在查找分集剧情，并与本地字幕核对…', 'busy');
  try{
   window.chrome.webview.postMessage(JSON.stringify({type:'deepseek-plot-request', id, apiKey, payload}));
