@@ -4,7 +4,7 @@
 
 ## 下载与使用
 
-- [下载 Windows x64 版](https://github.com/Wangfei123d/-/raw/refs/heads/main/dist/SubtitleWorkbench.exe)。双击运行。桌面版需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)。
+- [下载 Windows x64 版（ZIP）](https://github.com/Wangfei123d/-/raw/refs/heads/main/dist/SubtitleWorkbench.zip)。解压后运行 `SubtitleWorkbench.exe`。桌面版需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)。
 - [查看 HTML 源文件](src/subtitle-workbench.html)。下载后用浏览器打开即可预览界面和使用本地字幕功能。DeepSeek 功能需要桌面版。
 
 在「台词定位」中添加字幕文件或文件夹。输入台词时，可用滚轮选择候选，按 Tab 补全，再按回车查找。文件夹导入会包含子目录中的 SRT、ASS 和 SSA。字幕库最多索引 2,000 个文件、100 万条字幕。查找会遍历整个索引，结果每页显示 50 条。
