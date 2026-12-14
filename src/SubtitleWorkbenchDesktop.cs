@@ -292,9 +292,9 @@ internal sealed partial class MainWindow : Form
         string requestBody;
         try { requestBody = serializer.Serialize(payload); }
         catch { PostAiResult(id, 0, "", "无法准备分析请求。"); return; }
-        if (requestBody.Length > 30000)
+        if (requestBody.Length > (plotRequest ? 230000 : 30000))
         {
-            PostAiResult(id, 0, "", "字幕上下文过长，已取消请求。请使用更具体的台词搜索。");
+            PostAiResult(id, 0, "", "字幕上下文过长，已取消请求。请指定更具体的集数或字幕片段。");
             return;
         }
 
